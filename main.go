@@ -5,7 +5,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"log"
 	"os"
 	"sync/atomic"
 	"time"
@@ -50,22 +49,27 @@ func (r *Res) promoterWork(ctx context.Context) {
 	}
 }
 
-func printMain(r *Res) {
-	for {
-		fmt.Printf("VCE\n")
-		fmt.Printf("USDT: %d; Promoter: %d\n", r.USDT.Load(), r.Employees.Promoter.Load())
-		fmt.Println("[c]: Issue a card")
-		fmt.Println("[b]: Hire a Promoter")
-		fmt.Println("[q]: Exit")
+func printMain(ctx context.Context, r *Res) {
+	ticker := time.NewTicker(time.Second)
+	defer ticker.Stop()
 
-		time.Sleep(time.Second)
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+			fmt.Printf("VCE\n")
+			fmt.Printf("USDT: %d; Promoter: %d\n", r.USDT.Load(), r.Employees.Promoter.Load())
+			fmt.Println("[c]: Issue a card")
+			fmt.Println("[b]: Hire a Promoter")
+			fmt.Println("[q]: Exit")
+		}
 	}
 }
 
 func run(r *Res) {
-	go printMain(r)
-
-	go r.promoterWork(context.Background())
+	ctx, cancel := context.WithCancel(context.Background())
+	go printMain(ctx, r)
 
 	inp := bufio.NewScanner(os.Stdin)
 
@@ -74,15 +78,15 @@ func run(r *Res) {
 		case "c":
 			r.IssueCard()
 		case "b":
-			err := r.HireEmployee()
-			if err != nil {
-				log.Println(err)
+			if err := r.HireEmployee(); err != nil {
+				go r.promoterWork(ctx)
 			}
 		case "q":
+			cancel()
 			return
 		}
 	}
-
+	cancel()
 }
 
 func main() {
