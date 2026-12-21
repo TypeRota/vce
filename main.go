@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log"
 	"os"
 	"sync/atomic"
 	"time"
@@ -79,6 +80,8 @@ func run(r *Res) {
 			r.IssueCard()
 		case "b":
 			if err := r.HireEmployee(); err != nil {
+				log.Println(err)
+			} else {
 				go r.promoterWork(ctx)
 			}
 		case "q":
