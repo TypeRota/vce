@@ -2,11 +2,13 @@ package main
 
 import (
 	"bufio"
+	"context"
 	"errors"
 	"fmt"
 	"log"
 	"os"
 	"sync/atomic"
+	"time"
 )
 
 type Employee struct {
@@ -28,20 +30,22 @@ func (r *Res) HireEmployee() error {
 		return errors.New("USDT: Not Enough")
 	}
 
-	r.USDT.Store(15)
+	r.USDT.Add(-15)
 
 	r.Employees.Promoter.Add(1)
 
 	return nil
 }
 
-func (r *Res) EmployeeWork() {
-	var workingPromoter int64
+func (r *Res) promoterWork(ctx context.Context) {
+	ticker := time.NewTicker(time.Second)
+	defer ticker.Stop()
 	for {
-		if workingPromoter < r.Employees.Promoter.Load() {
-			go func() {
-				r.IssueCard()
-			}()
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+			r.IssueCard()
 		}
 	}
 }
@@ -53,11 +57,15 @@ func printMain(r *Res) {
 		fmt.Println("[c]: Issue a card")
 		fmt.Println("[b]: Hire a Promoter")
 		fmt.Println("[q]: Exit")
+
+		time.Sleep(time.Second)
 	}
 }
 
 func run(r *Res) {
 	go printMain(r)
+
+	go r.promoterWork(context.Background())
 
 	inp := bufio.NewScanner(os.Stdin)
 
